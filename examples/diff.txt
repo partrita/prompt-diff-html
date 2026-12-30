@@ -1,4 +1,4 @@
-prompt-diff-html 0.1.0 — diff report
+prompt-diff-html 0.2.0 — diff report
 old : examples/system_v1.md  (36 lines · 924 chars · 149 words · 329 tokens*)
 new : examples/system_v2.md  (45 lines · 1,317 chars · 216 words · 466 tokens*)
 

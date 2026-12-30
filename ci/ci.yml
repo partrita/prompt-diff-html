@@ -1,4 +1,4 @@
-# GitHub Actions CI workflow.
+# GitHub Actions CI workflow (Rust, v0.2.0).
 # Kept under ci/ because the Pickle GitHub App has no 'workflows' write permission.
 # Copy this file to .github/workflows/ci.yml (GitHub web UI or a token with workflow scope) to enable it.
 name: CI
@@ -15,58 +15,71 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v7
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: ${{ matrix.python-version }}
-          cache: pip
+          components: rustfmt, clippy
 
-      - name: Install
-        run: python -m pip install -e ".[dev]"
+      - uses: Swatinem/rust-cache@v2
 
-      - name: Lint
-        run: ruff check .
+      - name: Format
+        run: cargo fmt --all -- --check
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Test
-        run: pytest
+        run: cargo test --locked
 
-      - name: Dogfood (the bundled demo must reproduce the committed example outputs)
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Dogfood (the bundled demo must reproduce the committed example reports)
         run: |
-          bash examples/run_demo.sh
-          git diff --exit-code -- examples/ || (echo "::error::examples/ outputs are stale — rerun examples/run_demo.sh"; exit 1)
+          PROMPT_DIFF_HTML_BIN=target/release/prompt-diff-html bash examples/run_demo.sh
+          git diff --exit-code -- examples/ || (echo "::error::examples/ reports are stale — rerun examples/run_demo.sh"; exit 1)
 
       - name: Smoke-test the CLI exit codes
         run: |
-          prompt-diff-html version
+          BIN=target/release/prompt-diff-html
+          $BIN version
           printf '# Prompt\nbe brief\n\n## Tools\nuse a\n' > /tmp/old.md
           printf '# Prompt\nbe thorough\n\n## Tools\nuse a and b\n\n## Out\nanswer first\n' > /tmp/new.md
-          prompt-diff-html diff /tmp/old.md /tmp/new.md --format text | head -3
-          prompt-diff-html diff /tmp/old.md /tmp/new.md --format json | python -c "import json,sys; d=json.load(sys.stdin); assert d['summary']['tokens_delta'] > 0"
-          prompt-diff-html diff /tmp/old.md /tmp/new.md --format html --output /tmp/diff.html
+          $BIN diff /tmp/old.md /tmp/new.md --format text | head -3
+          $BIN diff /tmp/old.md /tmp/new.md --format json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['summary']['tokens_delta'] > 0"
+          $BIN diff /tmp/old.md /tmp/new.md --format html --output /tmp/diff.html
           grep -q "prefers-color-scheme: dark" /tmp/diff.html
           ! grep -qi "<script" /tmp/diff.html
-          prompt-diff-html diff /tmp/old.md /tmp/new.md --fail-on-growth-pct 1 && exit 1 || [ $? -eq 1 ]
-          prompt-diff-html diff /tmp/old.md /tmp/new.md --fail-on-growth-pct 500 >/dev/null
-          prompt-diff-html tokens /tmp/old.md /tmp/new.md --format json | head -2 >/dev/null
-          prompt-diff-html diff /tmp/old.md /tmp/missing.md && exit 1 || [ $? -eq 2 ]
-          prompt-diff-html diff /tmp/old.md /tmp/new.md --format pdf && exit 1 || [ $? -eq 2 ]
+          $BIN diff /tmp/old.md /tmp/new.md --fail-on-growth-pct 1 && exit 1 || [ $? -eq 1 ]
+          $BIN diff /tmp/old.md /tmp/new.md --fail-on-growth-pct 500 >/dev/null
+          $BIN tokens /tmp/old.md /tmp/new.md --format json | head -2 >/dev/null
+          $BIN diff /tmp/old.md /tmp/missing.md && exit 1 || [ $? -eq 2 ]
+          $BIN diff /tmp/old.md /tmp/new.md --format pdf && exit 1 || [ $? -eq 2 ]
 
-  build:
+  build-static:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          python-version: "3.12"
-      - run: python -m pip install build
-      - run: python -m build
+          targets: x86_64-unknown-linux-musl
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build static musl binary
+        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+
+      - name: Smoke-test the static binary
+        run: |
+          BIN=target/x86_64-unknown-linux-musl/release/prompt-diff-html
+          $BIN version
+          $BIN diff examples/system_v1.md examples/system_v2.md --format json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['tool'] == 'prompt-diff-html'"
+          file $BIN
+
       - uses: actions/upload-artifact@v7
         with:
-          name: dist
-          path: dist/
+          name: prompt-diff-html-x86_64-unknown-linux-musl
+          path: target/x86_64-unknown-linux-musl/release/prompt-diff-html

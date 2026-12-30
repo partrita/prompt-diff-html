@@ -2,13 +2,21 @@
 
 [![CI](https://github.com/partrita/prompt-diff-html/actions/workflows/ci.yml/badge.svg)](https://github.com/partrita/prompt-diff-html/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/release/partrita/prompt-diff-html?color=blue)](https://github.com/partrita/prompt-diff-html/releases)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
-[![dependencies: none](https://img.shields.io/badge/dependencies-none-brightgreen.svg)](pyproject.toml)
+[![Rust 1.80+](https://img.shields.io/badge/rust-1.80%2B-orange.svg?logo=rust&logoColor=white)](Cargo.toml)
+[![pure Rust](https://img.shields.io/badge/pure%20Rust-single%20binary-brightgreen.svg)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
 **Compare two versions of a system prompt or Markdown document side by side — section-level and line-level
 changes, word/character inline highlights and heuristic token deltas — as one self-contained HTML report,
-Markdown, JSON or plain text, from a zero-dependency Python 3.10+ CLI.**
+Markdown, JSON or plain text, from a zero-dependency pure Rust CLI — one static binary.**
+
+`prompt-diff-html` **v0.2.0 — a pure Rust rewrite (single static binary, zero dependencies)** — produces the
+same HTML / Markdown / JSON / text reports as v0.1.0 with byte-identical output.
+
+<sub>v0.2.0 is a pure Rust rewrite of the v0.1.0 Python CLI (the zero-dependency Python 3.10+ baseline is
+preserved at git tag `v0.1.0`). Zero external crates: no C compiler, no Python runtime, no libc (the release
+asset is a statically linked x86_64 Linux musl binary). Everything is processed offline; nothing is uploaded
+anywhere.</sub>
 
 `prompt-diff-html` is for people who version their prompts like code:
 
@@ -33,21 +41,28 @@ Markdown, JSON or plain text, from a zero-dependency Python 3.10+ CLI.**
 
 ## Install
 
-No install needed — run straight from git with [`uvx`](https://docs.astral.sh/uv/):
+**Prebuilt static binary (Linux x86_64, musl — no libc, no Python):** download the
+`prompt-diff-html-x86_64-unknown-linux-musl` asset from the
+[v0.2.0 release](https://github.com/partrita/prompt-diff-html/releases/tag/v0.2.0), `chmod +x` it and run it:
 
 ```bash
-uvx --from git+https://github.com/partrita/prompt-diff-html \
-  prompt-diff-html diff prompt_v1.md prompt_v2.md --format html --output diff.html
+curl -LO https://github.com/partrita/prompt-diff-html/releases/download/v0.2.0/prompt-diff-html-x86_64-unknown-linux-musl
+chmod +x prompt-diff-html-x86_64-unknown-linux-musl
+mv prompt-diff-html-x86_64-unknown-linux-musl ~/.local/bin/prompt-diff-html
+prompt-diff-html diff prompt_v1.md prompt_v2.md --format html --output diff.html
 ```
 
-Or install it:
+**From source** (Rust 1.80+):
 
 ```bash
-pip install git+https://github.com/partrita/prompt-diff-html
-# PyPI release is planned — until then install from git (or clone + pip install -e .)
+git clone https://github.com/partrita/prompt-diff-html && cd prompt-diff-html
+cargo build --release            # target/release/prompt-diff-html
+# or a fully static musl build:
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --target x86_64-unknown-linux-musl
 ```
 
-No runtime dependencies, no network access; Python 3.10+.
+Zero dependencies (no crates at all), no network access.
 
 ## Quick start
 
@@ -85,7 +100,7 @@ committed reports [`diff.html`](examples/diff.html), [`diff.md`](examples/diff.m
 [`examples/diff.txt`](examples/diff.txt):
 
 ````text
-prompt-diff-html 0.1.0 — diff report
+prompt-diff-html 0.2.0 — diff report
 old : examples/system_v1.md  (36 lines · 924 chars · 149 words · 329 tokens*)
 new : examples/system_v2.md  (45 lines · 1,317 chars · 216 words · 466 tokens*)
 
@@ -159,7 +174,7 @@ Diff  (old/new line numbers | marker: ' ' unchanged, '-' removed, '+' added, '~'
 `prompt-diff-html tokens examples/system_v1.md examples/system_v2.md`:
 
 ```text
-prompt-diff-html 0.1.0 — token estimate (heuristic-v1)
+prompt-diff-html 0.2.0 — token estimate (heuristic-v1)
 FILE                     LINES     CHARS     WORDS    TOKENS*
 ---------------------  -------  --------  --------  ---------
 examples/system_v1.md       36       924       149        329
@@ -214,7 +229,7 @@ $ echo $?
 ```json
 {
   "tool": "prompt-diff-html",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "old": { "path": "examples/system_v1.md", "lines": 36, "chars": 924, "words": 149, "tokens": 329 },
   "new": { "path": "examples/system_v2.md", "lines": 45, "chars": 1317, "words": 216, "tokens": 466 },
   "summary": {
@@ -272,7 +287,7 @@ prompt-diff-html --version
 | `--format` | `diff`: `text` (default), `html`, `markdown`, `json` · `tokens`: `text` (default), `json` |
 | `--output FILE` | write the report to `FILE` (a `wrote FILE` note goes to stderr) instead of stdout |
 | `--fail-on-growth-pct N` | exit `1` when `(new_tokens - old_tokens) / old_tokens * 100` is **strictly greater** than `N`; the report is still written first |
-| `version` / `--version` | print `prompt-diff-html 0.1.0` |
+| `version` / `--version` | print `prompt-diff-html 0.2.0` |
 
 ### Exit codes
 
@@ -346,7 +361,8 @@ empty new document and `100.0` otherwise.
 ```yaml
 # fail the PR when the system prompt bloats by more than 10% in estimated tokens
 - run: |
-    pip install git+https://github.com/partrita/prompt-diff-html
+    curl -fsSL -o /usr/local/bin/prompt-diff-html https://github.com/partrita/prompt-diff-html/releases/download/v0.2.0/prompt-diff-html-x86_64-unknown-linux-musl
+    chmod +x /usr/local/bin/prompt-diff-html
     prompt-diff-html diff prompts/system_v1.md prompts/system_v2.md \
       --fail-on-growth-pct 10 --format html --output prompt-diff.html
 - uses: actions/upload-artifact@v7
@@ -358,8 +374,10 @@ empty new document and `100.0` otherwise.
 
 ## CI
 
-A ready-to-use GitHub Actions workflow lives at [`ci/ci.yml`](ci/ci.yml) (Python 3.10–3.13, `ruff`, `pytest`,
-demo regeneration with a clean `git diff`, CLI exit-code smoke test, build). GitHub Apps without `workflows`
+A ready-to-use GitHub Actions workflow lives at [`ci/ci.yml`](ci/ci.yml) (Rust: `cargo fmt --check`,
+`clippy -D warnings`, `cargo test`, release build, demo regeneration with a clean `git diff`, CLI exit-code
+smoke test, and a static `x86_64-unknown-linux-musl` build job that uploads the binary as an artifact).
+GitHub Apps without `workflows`
 permission cannot push `.github/workflows/`, so copy it from the GitHub web UI (or a token with `workflow`
 scope):
 
@@ -367,15 +385,39 @@ scope):
 mkdir -p .github/workflows && cp ci/ci.yml .github/workflows/ci.yml
 ```
 
+## Benchmarks — Python v0.1.0 vs Rust v0.2.0
+
+Warm median of 3 runs, byte-identical stdout and exit code verified on every run (only the embedded version
+string is normalised). Synthetic deterministic corpus (seed 20261230): `big_v1.md` → `big_v2.md` (5,445 lines,
+342 KB each, edited in place, sections added/removed, fenced code blocks, Korean text), `huge_v1.md` →
+`huge_v2.md` (25,605 lines, 1.6 MB each), and 200 markdown documents (4.2 MB total) for `tokens`. Scripts and
+raw results live in `work/rust-migration/benchmarks/` of the workspace that built this release.
+
+| Workload | Python v0.1.0 | Rust v0.2.0 | Speed-up |
+|---|---:|---:|---:|
+| `diff big_v1 big_v2 --format text` (513 KB output) | 0.369 s | 0.045 s | **8.1×** |
+| `diff big_v1 big_v2 --format json` (1.6 MB output) | 0.389 s | 0.056 s | **6.9×** |
+| `diff big_v1 big_v2 --format html` (2.1 MB output) | 0.381 s | 0.054 s | **7.1×** |
+| `diff big_v1 big_v2 --format markdown` | 0.377 s | 0.045 s | **8.5×** |
+| `diff huge_v1 huge_v2 --format json` (7.4 MB output) | 3.788 s | 0.360 s | **10.5×** |
+| `diff big_v1 big_v2 --fail-on-growth-pct 2 --format text` (exit 1) | 0.365 s | 0.048 s | **7.6×** |
+| `tokens` 200 files (4.2 MB), text | 0.193 s | 0.036 s | **5.3×** |
+| `tokens` 200 files, JSON | 0.191 s | 0.035 s | **5.5×** |
+| `diff` small pair, text (startup overhead) | 0.115 s | 0.027 s | **4.3×** |
+
 ## Development
 
 ```bash
-uv venv && uv pip install -e ".[dev]"
-pytest                      # test suite
-ruff check .                # lint
-bash examples/run_demo.sh   # regenerate the committed example outputs
-uv build                    # wheel + sdist
+cargo fmt --all -- --check
+cargo clippy --target x86_64-unknown-linux-musl --all-targets -- -D warnings
+cargo test --locked --target x86_64-unknown-linux-musl   # 87 tests (unit + CLI + bundled demo)
+bash examples/run_demo.sh   # regenerate examples/ (then `git diff --exit-code -- examples/`)
+cargo build --release --target x86_64-unknown-linux-musl  # static binary
 ```
+
+Test suite: 87 Rust tests — 56 unit (token rules, section splitting, `difflib.SequenceMatcher` port, line and
+inline diffing, pairing DP, report building, formatting helpers, renderers, JSON serializer), 25 CLI
+end-to-end tests and 6 bundled demo/examples tests.
 
 ## Limitations
 
@@ -387,6 +429,13 @@ uv build                    # wheel + sdist
   JavaScript-free.
 - The HTML report intentionally contains no interactive controls (no JS); filters/collapsing are left to the
   viewer.
+- Deliberate difference from v0.1.0: long options must be spelled out in full (`--format`, not `--form`);
+  argparse's unambiguous-prefix abbreviation is not supported. As in argparse, a token containing a space is
+  treated as a positional argument, and `--fail-on-growth-pct` accepts `nan`/`inf`/underscores like Python
+  `float()`.
+- Python semantics are ported from CPython 3.12: `difflib.SequenceMatcher(autojunk=False)` (same tie-breaking,
+  matching-block collapsing and float ratios), `str.splitlines()`, `str.split()`, `str.strip()` (Unicode
+  whitespace) and full `str.casefold()` (embedded Unicode table) for heading keys.
 
 ## License
 

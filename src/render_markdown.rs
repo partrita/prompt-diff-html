@@ -1,0 +1,172 @@
+//! Markdown renderer.
+
+use crate::pyfmt::{comma, fmt_g, pct, signed};
+use crate::pytext::py_strip;
+use crate::render_common::text_diff_row;
+use crate::report::DiffReport;
+use crate::tokens::{TOKEN_DISCLAIMER, TOKEN_METHOD};
+use crate::VERSION;
+
+fn cell(text: &str) -> String {
+    let replaced = text
+        .replace('\\', "\\\\")
+        .replace('|', "\\|")
+        .replace('\n', " ");
+    py_strip(&replaced).to_string()
+}
+
+fn code_cell(text: &str) -> String {
+    let escaped = cell(text);
+    if escaped.contains('`') {
+        format!("`` {} ``", escaped)
+    } else {
+        format!("`{}`", escaped)
+    }
+}
+
+fn fence_for(lines: &[String]) -> String {
+    let mut longest = 0usize;
+    for line in lines {
+        let mut run = 0usize;
+        for ch in line.chars() {
+            if ch == '`' {
+                run += 1;
+                if run > longest {
+                    longest = run;
+                }
+            } else {
+                run = 0;
+            }
+        }
+    }
+    "`".repeat((longest + 1).max(3))
+}
+
+pub fn render_markdown(report: &DiffReport) -> String {
+    let old = &report.old;
+    let new = &report.new;
+    let (sec_added, sec_removed, sec_modified, sec_unchanged) = report.section_counts();
+    let mut out: Vec<String> = Vec::new();
+    out.push("# Prompt diff report".to_string());
+    out.push(String::new());
+    out.push("| | Old | New | Δ |".to_string());
+    out.push("| --- | --- | --- | ---: |".to_string());
+    out.push(format!(
+        "| File | {} | {} | |",
+        code_cell(&old.path),
+        code_cell(&new.path)
+    ));
+    out.push(format!(
+        "| Lines | {} | {} | {} |",
+        comma(old.lines as i64),
+        comma(new.lines as i64),
+        signed(new.lines as i64 - old.lines as i64)
+    ));
+    out.push(format!(
+        "| Chars | {} | {} | {} |",
+        comma(old.chars as i64),
+        comma(new.chars as i64),
+        signed(new.chars as i64 - old.chars as i64)
+    ));
+    out.push(format!(
+        "| Words | {} | {} | {} |",
+        comma(old.words as i64),
+        comma(new.words as i64),
+        signed(new.words as i64 - old.words as i64)
+    ));
+    out.push(format!(
+        "| Tokens (heuristic*) | {} | {} | {} ({}) |",
+        comma(old.tokens),
+        comma(new.tokens),
+        signed(report.tokens_delta),
+        pct(report.growth_pct)
+    ));
+    out.push(String::new());
+    out.push(format!(
+        "- **Lines**: +{} added · -{} removed · ~{} modified · {} unchanged",
+        report.added, report.removed, report.modified, report.unchanged
+    ));
+    out.push(format!(
+        "- **Sections**: {} added · {} removed · {} modified · {} unchanged",
+        sec_added, sec_removed, sec_modified, sec_unchanged
+    ));
+    if let Some(limit_value) = report.fail_on_growth_pct {
+        let limit = format!("{}%", fmt_g(limit_value));
+        if report.growth_exceeded {
+            out.push(format!(
+                "- **Token growth gate**: {} > {} limit — **exceeded** (exit 1)",
+                pct(report.growth_pct),
+                limit
+            ));
+        } else {
+            out.push(format!(
+                "- **Token growth gate**: {} within {} limit — ok",
+                pct(report.growth_pct),
+                limit
+            ));
+        }
+    }
+    out.push(String::new());
+    out.push(format!(
+        "> \\* {} Method: `{}` (`prompt-diff-html tokens --format json` lists the rules).",
+        TOKEN_DISCLAIMER, TOKEN_METHOD
+    ));
+    out.push(String::new());
+    out.push("## Sections".to_string());
+    out.push(String::new());
+    if !report.sections.is_empty() {
+        out.push(
+            "| Status | Level | Heading | Old tokens | New tokens | Δ tokens | + | - | ~ |"
+                .to_string(),
+        );
+        out.push("| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |".to_string());
+        for section in &report.sections {
+            out.push(format!(
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+                section.status,
+                section.level,
+                cell(&section.heading),
+                comma(section.old_tokens),
+                comma(section.new_tokens),
+                signed(section.token_delta),
+                section.lines_added,
+                section.lines_removed,
+                section.lines_modified
+            ));
+        }
+    } else {
+        out.push("_No sections._".to_string());
+    }
+    out.push(String::new());
+    out.push("## Diff".to_string());
+    out.push(String::new());
+    out.push(
+        "Marker legend: `' '` unchanged · `-` removed · `+` added · `~` modified (`[-deleted-]` / `{+inserted+}` inline)."
+            .to_string(),
+    );
+    out.push(String::new());
+    let diff_rows: Vec<String> = report.lines.iter().map(text_diff_row).collect();
+    let fence = fence_for(&diff_rows);
+    out.push(format!("{}text", fence));
+    out.extend(diff_rows);
+    out.push(fence);
+    out.push(String::new());
+    out.push(format!("Generated by `prompt-diff-html` {}.", VERSION));
+    out.join("\n") + "\n"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::report::build_report;
+
+    #[test]
+    fn markdown_structure_and_fence_extension() {
+        let old = "## a|b\n```\ncode\n```\n";
+        let new = "## a|b\n```\ncode ```` here\n```\n";
+        let md = render_markdown(&build_report("x.md", old, "y.md", new, None));
+        assert!(md.starts_with("# Prompt diff report\n"));
+        assert!(md.contains("a\\|b"));
+        assert!(md.contains("\n`````text\n"));
+    }
+}

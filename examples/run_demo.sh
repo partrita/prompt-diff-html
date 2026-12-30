@@ -9,11 +9,15 @@ OUT_DIR="${PROMPT_DIFF_DEMO_OUT:-$ROOT/examples}"
 
 if [ -n "${PROMPT_DIFF_HTML_BIN:-}" ]; then
   BIN="$PROMPT_DIFF_HTML_BIN"
+elif [ -x "$ROOT/target/x86_64-unknown-linux-musl/release/prompt-diff-html" ]; then
+  BIN="$ROOT/target/x86_64-unknown-linux-musl/release/prompt-diff-html"
+elif [ -x "$ROOT/target/release/prompt-diff-html" ]; then
+  BIN="$ROOT/target/release/prompt-diff-html"
 elif command -v prompt-diff-html >/dev/null 2>&1; then
   BIN="prompt-diff-html"
 else
-  BIN="python3 -m prompt_diff_html"
-  export PYTHONPATH="$ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+  echo "::error::prompt-diff-html binary not found - build it with: cargo build --release" >&2
+  exit 1
 fi
 
 # Outputs embed the file paths exactly as passed on the command line, so run from the repo root
