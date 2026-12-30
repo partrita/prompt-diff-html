@@ -395,15 +395,15 @@ raw results live in `work/rust-migration/benchmarks/` of the workspace that buil
 
 | Workload | Python v0.1.0 | Rust v0.2.0 | Speed-up |
 |---|---:|---:|---:|
-| `diff big_v1 big_v2 --format text` (513 KB output) | 0.369 s | 0.045 s | **8.1×** |
-| `diff big_v1 big_v2 --format json` (1.6 MB output) | 0.389 s | 0.056 s | **6.9×** |
-| `diff big_v1 big_v2 --format html` (2.1 MB output) | 0.381 s | 0.054 s | **7.1×** |
-| `diff big_v1 big_v2 --format markdown` | 0.377 s | 0.045 s | **8.5×** |
-| `diff huge_v1 huge_v2 --format json` (7.4 MB output) | 3.788 s | 0.360 s | **10.5×** |
-| `diff big_v1 big_v2 --fail-on-growth-pct 2 --format text` (exit 1) | 0.365 s | 0.048 s | **7.6×** |
-| `tokens` 200 files (4.2 MB), text | 0.193 s | 0.036 s | **5.3×** |
-| `tokens` 200 files, JSON | 0.191 s | 0.035 s | **5.5×** |
-| `diff` small pair, text (startup overhead) | 0.115 s | 0.027 s | **4.3×** |
+| `diff big_v1 big_v2 --format text` (513 KB output) | 0.367 s | 0.047 s | **7.8×** |
+| `diff big_v1 big_v2 --format json` (1.6 MB output) | 0.388 s | 0.053 s | **7.4×** |
+| `diff big_v1 big_v2 --format html` (2.1 MB output) | 0.386 s | 0.055 s | **7.0×** |
+| `diff big_v1 big_v2 --format markdown` | 0.372 s | 0.049 s | **7.6×** |
+| `diff huge_v1 huge_v2 --format json` (7.4 MB output) | 3.864 s | 0.355 s | **10.9×** |
+| `diff big_v1 big_v2 --fail-on-growth-pct 2 --format text` (exit 1) | 0.378 s | 0.049 s | **7.8×** |
+| `tokens` 200 files (4.2 MB), text | 0.208 s | 0.037 s | **5.5×** |
+| `tokens` 200 files, JSON | 0.199 s | 0.034 s | **5.9×** |
+| `diff` small pair, text (startup overhead) | 0.116 s | 0.029 s | **4.0×** |
 
 ## Development
 
