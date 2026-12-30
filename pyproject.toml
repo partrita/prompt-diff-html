@@ -9,7 +9,7 @@ description = "Side-by-side diff reports for system prompts and Markdown docs: s
 readme = "README.md"
 requires-python = ">=3.10"
 license = { file = "LICENSE" }
-authors = [{ name = "Kim Taeyun" }]
+authors = [{ name = "Taeyoon Kim" }]
 keywords = [
     "prompt",
     "system-prompt",
